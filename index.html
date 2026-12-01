@@ -1,0 +1,967 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foursight</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root {
+  --bg:#302e2b;
+  --panel:#262421;
+  --panel2:#211f1d;
+  --green:#81b64c;
+  --green2:#a3d160;
+  --text:#f0eee9;
+  --muted:#aaa69f;
+  --border:#45423e;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;background:var(--bg);color:var(--text);
+ font-family:Arial,Helvetica,sans-serif;
+ min-height:100vh;
+}
+header{
+ background:var(--panel2);padding:16px 5%;
+ display:flex;justify-content:space-between;align-items:center;
+ border-bottom:1px solid var(--border);
+}
+.logo{font-size:25px;font-weight:900;letter-spacing:1px}
+.logo-home{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}
+.logo-home:hover{filter:brightness(1.15)}
+.logo-home:focus-visible{outline:2px solid var(--green);outline-offset:5px;border-radius:4px}
+.logo span{color:var(--green)}
+header small{color:var(--muted)}
+main{max-width:1240px;margin:auto;padding:14px 16px}
+.home-layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:18px;align-items:start}
+.sidebar{background:var(--panel2);border-radius:12px;padding:12px;min-height:480px}
+.sidebar-title{font-size:13px;color:var(--muted);font-weight:bold;padding:8px 10px;text-transform:uppercase;letter-spacing:.7px}
+.nav-mode{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;color:#eee;padding:13px 12px;border-radius:8px;margin:3px 0;font-size:15px}
+.nav-mode:hover,.nav-mode.active{background:#41483a;color:white}.nav-mode.active{box-shadow:inset 3px 0 var(--green)}
+.online-panel{display:none;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;margin:16px 0}.online-panel h2{margin:0 0 6px;font-size:19px}.online-panel p{color:var(--muted);font-size:13px;line-height:1.5}.online-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.online-actions button{background:var(--green);color:#17200e}.online-actions button.secondary{background:#45423e;color:white}.online-panel input{background:#393632;color:white;border:1px solid #514d47;border-radius:7px;padding:11px;width:min(100%,220px);text-transform:uppercase}.online-status{font-size:13px;color:var(--green2);margin-top:10px;min-height:18px}
+.home-main{background:var(--panel);border-radius:12px;padding:22px;min-height:480px}
+.home-hero{margin-bottom:22px}.home-hero h1{font-size:27px;margin:0 0 6px}.home-hero p{color:var(--muted);margin:0;font-size:14px}
+.time-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.time-option{background:#393632;color:#fff;border:2px solid #514d47;padding:16px 8px;border-radius:9px}
+.time-option.active{border-color:var(--green);background:#495b39}.time-option strong{display:block;font-size:21px;margin-bottom:4px}.time-option small{color:#c9c5bc}
+.start-game{background:var(--green);color:#17200e;width:100%;padding:15px;font-size:17px;border-radius:9px;margin-top:8px}
+.home-preview{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:24px}.preview-card{background:var(--panel2);border-radius:10px;padding:15px;color:var(--muted);font-size:13px;line-height:1.6}.preview-card strong{color:white;font-size:15px;display:block;margin-bottom:6px}
+.timerbar{display:flex;justify-content:center;gap:10px;margin:0 auto 12px;max-width:460px}.clock{background:var(--panel2);border:1px solid var(--border);padding:8px 13px;border-radius:8px;min-width:110px;text-align:center}.clock.active{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}.clock strong{font-size:20px;font-variant-numeric:tabular-nums;display:block}.clock small{color:var(--muted);font-size:11px}
+.toolbar{
+ display:flex;align-items:center;justify-content:space-between;
+ flex-wrap:wrap;gap:12px;margin-bottom:20px;
+}
+h1{font-size:25px;margin:0 0 5px}
+.subtitle{color:var(--muted);font-size:14px}
+select,button{
+ font:inherit;border-radius:7px;padding:10px 14px;
+}
+select{
+ background:var(--panel);color:white;border:1px solid var(--border);
+}
+button{cursor:pointer;font-weight:bold;border:0}
+button:disabled{opacity:.35;cursor:not-allowed}
+.newgame{background:var(--green);color:#17200e}
+.layout{
+ display:grid;grid-template-columns:minmax(0,1fr) 292px;
+ gap:14px;align-items:start;
+}
+.gamepanel,.librarypanel{
+ background:var(--panel);border-radius:12px;padding:12px;
+ box-shadow:0 4px 15px #17161555;
+}
+.opponent{
+ display:flex;align-items:center;gap:10px;
+ padding:8px;background:var(--panel2);border-radius:9px;
+ margin-bottom:14px;
+}
+.avatar{
+ width:48px;height:48px;border-radius:10px;
+ display:grid;place-items:center;font-size:29px;
+ background:#45423e;
+}
+.opponent-name{font-weight:bold;font-size:17px}
+.opponent-detail{font-size:12px;color:var(--muted);margin-top:4px}
+.turntag{
+ margin-left:auto;background:#45423e;padding:6px 10px;
+ border-radius:6px;font-size:12px;
+}
+.status{
+ padding:9px;background:#35322e;border-radius:8px;
+ margin-bottom:14px;font-size:14px;line-height:1.5;
+}
+.board-wrap{
+ width:min(100%, 460px);
+ /* Larger desktop board; keep a compact size on smaller screens. */
+ margin:8px auto 0;
+ display:grid;
+ grid-template-columns:20px minmax(0,1fr);
+ grid-template-rows:20px minmax(0,1fr);
+ gap:3px;
+}
+.coordinate-corner{grid-column:1;grid-row:1}
+.column-coordinates{
+ grid-column:2;grid-row:1;
+ display:grid;grid-template-columns:repeat(4,1fr);
+ align-items:center;text-align:center;
+ color:var(--muted);font-size:12px;font-weight:bold;
+}
+.row-coordinates{
+ grid-column:1;grid-row:2;
+ display:grid;grid-template-rows:repeat(4,1fr);
+ align-items:center;text-align:center;
+ color:var(--muted);font-size:12px;font-weight:bold;
+}
+.board{
+ grid-column:2;grid-row:2;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:4px;background:#20201e;padding:5px;border-radius:8px;
+ width:100%;aspect-ratio:1;
+}
+.cell{
+ background:#dedbd4;border-radius:5px;
+ display:grid;place-items:center;padding:5px;
+ min-width:0;aspect-ratio:1;
+ border:2px solid transparent;
+ transition:background .12s,border .12s;
+}
+.cell:enabled:hover{background:#c6d2b6;border-color:var(--green)}
+.cell:disabled{cursor:default}
+.cell.win{background:#a3d160;border-color:#dfffac}
+.cell.last{outline:3px solid var(--green);outline-offset:-3px}
+.piece{
+ width:100%;aspect-ratio:1;max-width:78px;
+ display:grid;grid-template-columns:1fr 1fr;
+ grid-template-rows:1fr 1fr;gap:2px;
+ background:#777;padding:2px;border-radius:4px;
+}
+.bit{border-radius:1px}
+.black{background:#181818}
+.white{background:#fff}
+.boardbottom{
+ display:flex;justify-content:space-between;
+ color:var(--muted);font-size:12px;margin-top:10px;
+}
+.library-head{
+ display:flex;justify-content:space-between;
+ align-items:center;margin-bottom:12px;
+}
+.library-head h2{font-size:18px;margin:0}
+.counter{color:var(--muted);font-size:12px}
+.library{
+ display:grid;grid-template-columns:repeat(4,1fr);gap:9px;
+}
+.piecebtn{
+ background:#393632;border:2px solid #514d47;
+ border-radius:8px;padding:8px;aspect-ratio:1;
+ display:grid;place-items:center;
+}
+.piecebtn .piece{max-width:54px}
+.piecebtn:enabled:hover{border-color:var(--green);background:#4b5141}
+.piecebtn.selected{border-color:var(--green);background:#495b39}
+.piecebtn.used{opacity:.15}
+.piecebtn:disabled{cursor:not-allowed}
+.mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 16px}
+.mode-btn{background:#393632;color:white;border:2px solid #514d47;padding:10px 8px}
+.mode-btn.active{background:#495b39;border-color:var(--green);color:#fff}
+.bot-settings{margin-top:18px;margin-bottom:18px}
+.library-help{
+ font-size:12px;color:var(--muted);
+ line-height:1.5;margin-top:14px;
+}
+.message{
+ background:var(--panel2);padding:9px;border-radius:8px;
+ margin-top:15px;min-height:55px;font-size:14px;
+ line-height:1.5;
+}
+.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}
+.secondary{background:#45423e;color:white}
+.rules{
+ margin-top:18px;color:var(--muted);font-size:13px;
+ line-height:1.6;
+}
+.rules summary{cursor:pointer;color:white;font-weight:bold}
+.hand{
+ display:flex;align-items:center;gap:10px;
+ padding:7px 9px;background:#35322e;border-radius:8px;
+ margin:0 auto 6px;max-width:470px;
+}
+.hand .piece{width:40px}
+.hand-label{font-size:13px;color:var(--muted)}
+@media(max-width:900px){
+ .home-layout{grid-template-columns:1fr}.sidebar{min-height:0;display:flex;gap:5px;padding:8px;overflow:auto}.sidebar-title{display:none}.nav-mode{white-space:nowrap;width:auto}.home-preview{grid-template-columns:1fr}
+ .layout{grid-template-columns:1fr}
+ .library{grid-template-columns:repeat(4,1fr)}
+ main{padding:15px 10px}
+ .gamepanel,.librarypanel{padding:12px}
+ .board-wrap{width:min(100%, 290px);margin:12px auto 0}
+ .board{gap:4px;padding:4px}
+ .cell{padding:4px}
+ .piecebtn{padding:6px}
+}
+
+</style>
+</head>
+<body>
+
+<header>
+ <button class="logo logo-home" type="button" onclick="returnHome()" aria-label="Return to Foursight home screen"><span>Foursight</span></button>
+ <small>Think. Choose. Win.</small>
+</header>
+
+<main>
+ <div id="homeScreen" class="home-layout">
+  <aside class="sidebar"><div class="sidebar-title">Play</div>
+   <button class="nav-mode" id="navOnline" onclick="openOnlinePanel()">🌐 <span>Play Online</span></button>
+   <button class="nav-mode" id="navLocal" onclick="selectHomeMode('local')">👥 <span>Play Local</span></button>
+   <button class="nav-mode active" id="navBot" onclick="selectHomeMode('bot')">🤖 <span>Play Bots</span></button>
+   <button class="nav-mode" id="navBlind" onclick="selectHomeMode('blind')">👁 <span>Play Blind</span></button>
+  </aside>
+  <section class="home-main"><div class="home-hero"><h1>Foursight</h1><p id="homeDescription">Play against a computer opponent at your chosen difficulty.</p></div>
+   <div class="online-panel" id="onlinePanel">
+    <h2>Play Online</h2>
+    <p>Get matched with another player automatically, create a private room, or join a friend's room with a code.</p>
+    <div class="online-actions"><button onclick="findOnlineMatch()">Find a Match</button><button class="secondary" onclick="createOnlineRoom()">Create Private Game</button></div>
+    <div class="online-actions"><input id="roomCodeInput" maxlength="6" placeholder="ENTER ROOM CODE" aria-label="Room code"><button class="secondary" onclick="joinOnlineRoom()">Join with Code</button></div>
+    <div class="online-status" id="onlineStatus">Choose how you want to play.</div>
+   </div>
+   <strong>Choose your time control</strong>
+   <div class="time-options">
+    <button class="time-option active" id="time5" onclick="selectTime('5min')"><strong>2 min 30 sec</strong><small>Game clock</small></button>
+    <button class="time-option" id="time1" onclick="selectTime('1min')"><strong>30 sec</strong><small>Per move</small></button>
+    <button class="time-option" id="time30" onclick="selectTime('30sec')"><strong>10 sec</strong><small>Per move</small></button>
+   </div>
+   <div class="library-help" id="timeDescription">Each player has five minutes for the entire game. Run out of time and you forfeit.</div>
+   <button class="start-game" onclick="startSelectedGame()">Start Game</button>
+   <div class="home-preview"><div class="preview-card"><strong>How to play</strong>Choose a piece for your opponent. They place it on the 4×4 board. Match four pieces in a row, column, or diagonal by any shared attribute to win.</div><div class="preview-card"><strong>Play Blind</strong>All unused pieces remain visible in the library. On the board, only the two most recently placed pieces stay visible; older pieces turn blank.</div></div>
+  </section>
+ </div>
+ <div id="gameScreen" style="display:none">
+ <div class="toolbar">
+  <div>
+   <h1>Foursight</h1>
+   <div class="subtitle">A strategy game for clever minds.</div>
+  </div>
+  <button class="newgame" onclick="resetGame()">↻ New game</button>
+ </div>
+
+ <div class="layout">
+  <section class="gamepanel">
+   <div class="timerbar" id="timerBar"><div class="clock active" id="clock1"><strong id="clock1Value">2:30</strong><small>You</small></div><div class="clock" id="clock2"><strong id="clock2Value">2:30</strong><small id="clock2Label">Opponent</small></div></div>
+   <div class="opponent">
+    <div class="avatar" id="avatar">🐟</div>
+    <div>
+     <div class="opponent-name" id="opponentName">the easy bot</div>
+     <div class="opponent-detail" id="opponentDetail">Easy computer opponent</div>
+    </div>
+    <div class="turntag" id="turnTag">YOUR TURN</div>
+   </div>
+
+   <div class="status" id="status">
+    Your opponent is choosing your first piece...
+   </div>
+
+   <div class="hand">
+    <div id="handPiece">?</div>
+    <div>
+     <strong>Current piece</strong>
+     <div class="hand-label" id="handLabel">Waiting for your piece</div>
+    </div>
+   </div>
+
+   <div class="board-wrap" aria-label="Game board coordinates">
+    <div class="coordinate-corner"></div>
+    <div class="column-coordinates" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span></div>
+    <div class="row-coordinates" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div>
+    <div class="board" id="board"></div>
+   </div>
+
+   <div class="boardbottom">
+    <span>GAME BOARD · A1–D4</span>
+    <span id="remaining">16 pieces remaining</span>
+   </div>
+
+   <div class="message" id="message">
+    Get four pieces in a row, column, or diagonal sharing a color in the same position!
+   </div>
+
+   <div class="controls">
+    <button class="secondary" onclick="resetGame()">New game</button>
+    <button class="secondary" onclick="toggleRules()">How to play</button>
+   </div>
+
+   <details class="rules" id="rules">
+    <summary>Game rules</summary>
+    <ol>
+     <li>One player chooses a piece for the other player.</li>
+     <li>The receiving player places that piece on an empty square.</li>
+     <li>Four pieces in a horizontal, vertical, or diagonal line win if they share a color in at least one matching position.</li>
+     <li>Each piece can only be used once.</li>
+     <li>If all 16 pieces are placed without a winner, it's a draw.</li>
+    </ol>
+   </details>
+  </section>
+
+  <aside class="librarypanel">
+   <h3 style="font-size:15px;margin-bottom:8px">Game mode</h3>
+   <div class="mode-switch">
+    <button class="mode-btn active" id="botMode" onclick="setMode('bot')">🤖 Vs. Bot</button>
+    <button class="mode-btn" id="localMode" onclick="setMode('local')">👥 Local 2 Player</button>
+   </div>
+
+   <h3 style="font-size:15px;margin:14px 0 8px">Who goes first?</h3>
+   <div class="mode-switch" style="margin-top:0">
+    <button class="mode-btn active" id="firstOptionA" onclick="setFirstTurn('a')">You go first</button>
+    <button class="mode-btn" id="firstOptionB" onclick="setFirstTurn('b')">Bot goes first</button>
+   </div>
+
+   <div id="botSettings" class="bot-settings">
+    <h3 style="font-size:15px;margin-bottom:12px">Bot difficulty</h3>
+    <label for="difficulty" style="font-size:13px;color:var(--muted)">Choose your opponent</label>
+    <select id="difficulty" style="width:100%;margin-top:7px" onchange="changeDifficulty()">
+     <option value="easy">Easy</option>
+     <option value="medium">Medium</option>
+     <option value="hard">Hard</option>
+     <option value="impossible">Impossible</option>
+    </select>
+   </div>
+   <div id="localHelp" class="library-help" style="display:none">
+    Two people share this device. The player who places a piece chooses the next piece for the other player.
+   </div>
+
+   <div class="library-head">
+    <h2>Piece Library</h2>
+    <span class="counter" id="counter">16 / 16</span>
+   </div>
+
+   <div class="library" id="library"></div>
+
+   <div class="library-help" id="libraryHelp">
+    Select a piece to give to your opponent. They will place it on the board.
+   </div>
+
+   <hr style="border:0;border-top:1px solid var(--border);margin:20px 0">
+
+
+  </aside>
+ </div>
+ </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const lines=[];
+for(let r=0;r<4;r++)
+ lines.push([0,1,2,3].map(c=>r*4+c));
+for(let c=0;c<4;c++)
+ lines.push([0,1,2,3].map(r=>r*4+c));
+lines.push([0,5,10,15],[3,6,9,12]);
+
+let board=[];
+let used=[];
+let currentPiece=null;
+let phase="humanPlace";
+let gameOver=false;
+let winningLine=null;
+let lastMove=-1;
+let difficulty="easy";
+let aiThinking=false;
+let gameMode="bot";
+let currentPlayer=1;
+let firstTurn="a"; // Bot mode: a = human places first; b = bot places first.
+let localFirstPlayer=1;
+let homeMode='bot',timeControl='5min',clocks=[150,150],activeClock=0,clockInterval=null,clockDeadline=0,clockRunning=false,placedHistory=[];
+let socket=null,onlineMode=false,onlineRoom=null,myOnlinePlayer=0,applyingRemoteState=false,onlineStarted=false;
+
+const opponents={
+ easy:{name:"Easy Bot",avatar:"🤖",detail:"Easy computer opponent"},
+ medium:{name:"Medium Bot",avatar:"🤖",detail:"Medium computer opponent"},
+ hard:{name:"Hard Bot",avatar:"🤖",detail:"Hard computer opponent"},
+ impossible:{name:"Impossible Bot",avatar:"🤖",detail:"Impossible computer opponent"}
+};
+
+function makePiece(n){
+ const p=document.createElement("div");
+ p.className="piece";
+ for(let bit=0;bit<4;bit++){
+  const s=document.createElement("span");
+  s.className="bit "+((n>>bit)&1?"black":"white");
+  p.appendChild(s);
+ }
+ return p;
+}
+
+function pieceName(n){return "Piece "+(n+1)}
+
+function emptySquares(b=board){
+ return b.map((n,i)=>n===null?i:-1).filter(i=>i!==-1);
+}
+
+function winner(b=board){
+ for(const line of lines){
+  const nums=line.map(i=>b[i]);
+  if(nums.some(n=>n===null))continue;
+
+  for(let bit=0;bit<4;bit++){
+   // 0 means white and 1 means black. Both matching colors count.
+   for(const color of [0,1]){
+    if(nums.every(n=>((n>>bit)&1)===color))
+     return line;
+   }
+  }
+ }
+ return null;
+}
+
+function isWinningPlacement(b,piece,square){
+ const copy=b.slice();
+ copy[square]=piece;
+ return !!winner(copy);
+}
+
+// Count how many empty squares let this piece complete a Quarto line.
+// Medium and Easy use this heuristic when choosing a piece to hand to the player.
+function threatCount(b,piece){
+ let count=0;
+ for(const square of emptySquares(b)){
+  if(isWinningPlacement(b,piece,square))count++;
+ }
+ return count;
+}
+
+// Count empty squares where this piece would immediately complete a winning line.
+// Medium uses this to avoid handing the opponent immediately dangerous pieces.
+function threatCount(b,piece){
+ let count=0;
+ for(const square of emptySquares(b)){
+  if(isWinningPlacement(b,piece,square))count++;
+ }
+ return count;
+}
+
+function availablePieces(){
+ return used.map((v,i)=>v?null:i).filter(n=>n!==null);
+}
+
+// Adversarial game-tree search based on four-in-a-row's solved-game
+// result: with perfect play, classic four-in-a-row is a draw. The search evaluates
+// complete turns (place the received piece, then choose the next piece).
+// It solves small endgames exactly and uses a bounded alpha-beta search earlier.
+let aiNextPiece=null;
+
+function maskFromUsed(){
+ let mask=0;
+ for(let i=0;i<16;i++)if(used[i])mask|=(1<<i);
+ return mask;
+}
+
+function boardWinnerFast(b){
+ for(const line of lines){
+  const a=b[line[0]];
+  if(a===null)continue;
+  let common=15;
+  for(let j=1;j<4;j++){
+   const v=b[line[j]];
+   if(v===null){common=0;break;}
+   common &= ~(a^v);
+  }
+  if(common!==0)return line;
+ }
+ return null;
+}
+
+function searchStaticValue(b,mask,piece){
+ const spaces=emptySquares(b);
+ let best=-100000;
+ for(const square of spaces){
+  b[square]=piece;
+  if(boardWinnerFast(b)){b[square]=null;return 90000;}
+  const left=[];
+  for(let p=0;p<16;p++)if(!(mask&(1<<p))&&p!==piece)left.push(p);
+  let safe=0, minThreat=99;
+  for(const p of left){
+   let threats=0;
+   for(const cell of spaces){
+    if(cell===square)continue;
+    b[cell]=p;
+    if(boardWinnerFast(b))threats++;
+    b[cell]=null;
+   }
+   if(!threats)safe++;
+   if(threats<minThreat)minThreat=threats;
+  }
+  // A board with no safe piece to hand over is losing; preserving safe
+  // choices is the key defensive principle in four-in-a-row.
+  const score=safe===0?-50000:(safe*100-minThreat);
+  if(score>best)best=score;
+  b[square]=null;
+ }
+ return best===-100000?0:best;
+}
+
+function searchTree(b,mask,piece,depth,ctx,alpha,beta){
+ if(ctx.nodes++>=ctx.limit){ctx.cutoff=true;return 0;}
+ const spaces=emptySquares(b);
+ if(!spaces.length)return 0;
+ const remaining=[];
+ for(let p=0;p<16;p++)if(!(mask&(1<<p))&&p!==piece)remaining.push(p);
+ if(depth<=0 || !remaining.length)return searchStaticValue(b,mask,piece);
+
+ let best=-Infinity;
+ // Tactical ordering: try central/corner squares first, then the rest.
+ const order=[5,6,9,10,0,3,12,15,1,2,4,7,8,11,13,14];
+ const ordered=order.filter(x=>b[x]===null);
+ for(const square of ordered){
+  b[square]=piece;
+  if(boardWinnerFast(b)){
+   b[square]=null;
+   return 100000;
+  }
+  if(!remaining.length){b[square]=null;best=Math.max(best,0);continue;}
+  // Try safe handoffs first; alpha-beta quickly rejects losing choices.
+  const ranked=remaining.map(q=>{
+   let wins=0;
+   for(const cell of spaces){
+    if(cell===square)continue;
+    b[cell]=q;
+    if(boardWinnerFast(b))wins++;
+    b[cell]=null;
+   }
+   return {q,wins};
+  }).sort((a,b)=>a.wins-b.wins);
+  for(const item of ranked){
+   const value=-searchTree(b,mask|(1<<piece),item.q,depth-1,ctx,-beta,-alpha);
+   if(value>best)best=value;
+   if(value>alpha)alpha=value;
+   if(alpha>=beta)break;
+   if(ctx.cutoff && ctx.nodes>=ctx.limit)break;
+  }
+  b[square]=null;
+  if(alpha>=beta || (ctx.cutoff && ctx.nodes>=ctx.limit))break;
+ }
+ return best===-Infinity?0:best;
+}
+
+function searchPickForOpponent(b,mask,pieces){
+ // Choose the piece with the worst searched outcome for the next placer.
+ if(!pieces.length)return null;
+ let chosen=pieces[0], best=Infinity;
+ const leftCount=pieces.length;
+ const depth=leftCount<=5?leftCount:(difficulty==="impossible"?3:2);
+ const ctx={nodes:0,limit:leftCount<=5?(difficulty==="impossible"?500000:180000):(difficulty==="impossible"?12000:3500),cutoff:false};
+ for(const p of pieces){
+  const value=searchTree(b.slice(),mask,p,depth,ctx,-Infinity,Infinity);
+  if(value<best){best=value;chosen=p;}
+  if(ctx.nodes>=ctx.limit)break;
+ }
+ return chosen;
+}
+
+function chooseForHuman(b,pieces){
+ if(!pieces.length)return null;
+ if(difficulty==="easy")return pieces[Math.floor(Math.random()*pieces.length)];
+ if(difficulty==="hard"||difficulty==="impossible")return searchPickForOpponent(b,maskFromUsed(),pieces);
+ // Fallback behavior: avoid handing over an immediately winning piece.
+ return pieces.slice().sort((a,b)=>threatCount(board,a)-threatCount(board,b))[0];
+}
+
+function chooseAIMove(piece){
+ const spaces=emptySquares();
+ if(!spaces.length)return null;
+ const wins=spaces.filter(s=>isWinningPlacement(board,piece,s));
+ if(wins.length){aiNextPiece=null;return wins[0];}
+ if(difficulty==="easy"){
+  aiNextPiece=null;
+  return spaces[Math.floor(Math.random()*spaces.length)];
+ }
+ const remaining=availablePieces().filter(p=>p!==piece);
+ if(difficulty==="medium"){
+  let best=spaces[0],bestScore=-Infinity;
+  for(const square of spaces){
+   const test=board.slice();test[square]=piece;
+   const safe=remaining.filter(p=>threatCount(test,p)===0).length;
+   if(safe>bestScore){bestScore=safe;best=square;}
+  }
+  aiNextPiece=null;return best;
+ }
+
+ // Jointly select the placement and the piece handed back. This is the
+ // important four-in-a-row decision that the previous heuristic treated separately.
+ const mask=maskFromUsed();
+ let bestSquare=spaces[0],bestPiece=remaining[0],bestValue=-Infinity;
+ const ctx={nodes:0,limit:remaining.length<=5?(difficulty==="impossible"?600000:240000):(difficulty==="impossible"?18000:4500),cutoff:false};
+ const depth=remaining.length<=5?remaining.length:(difficulty==="impossible"?3:2);
+ const order=[5,6,9,10,0,3,12,15,1,2,4,7,8,11,13,14].filter(x=>board[x]===null);
+ outer: for(const square of order){
+  board[square]=piece;
+  if(boardWinnerFast(board)){board[square]=null;aiNextPiece=null;return square;}
+  const ranked=remaining.map(q=>{
+   let wins=0;
+   for(const cell of spaces){if(cell===square)continue;board[cell]=q;if(boardWinnerFast(board))wins++;board[cell]=null;}
+   return {q,wins};
+  }).sort((a,b)=>a.wins-b.wins);
+  let exhausted=false;
+  for(const item of ranked){
+   const value=-searchTree(board,mask|(1<<piece),item.q,depth-1,ctx,-Infinity,Infinity);
+   if(value>bestValue){bestValue=value;bestSquare=square;bestPiece=item.q;}
+   if(ctx.nodes>=ctx.limit){exhausted=true;break;}
+  }
+  board[square]=null;
+  if(exhausted)break;
+ }
+ board[bestSquare]=null;
+ aiNextPiece=bestPiece;
+ return bestSquare;
+}
+
+function chooseAIStartingPiece(){
+ const pieces=availablePieces();
+ if(!pieces.length)return null;
+ if(difficulty==="easy")return pieces[Math.floor(Math.random()*pieces.length)];
+ if(difficulty==="hard"||difficulty==="impossible")return searchPickForOpponent(board,maskFromUsed(),pieces);
+ return pieces.slice().sort((a,b)=>threatCount(board,a)-threatCount(board,b))[0];
+}
+
+function updateOpponent(){
+ if(onlineMode){$("avatar").textContent="🌐";$("opponentName").textContent="Online opponent";$("opponentDetail").textContent=onlineRoom?"Room "+onlineRoom:"Waiting for opponent";return;}
+ if((gameMode==="local"||gameMode==="blind")){
+  $("avatar").textContent=currentPlayer===1?"🔵":"🟠";
+  $("opponentName").textContent="Player "+currentPlayer;
+  $("opponentDetail").textContent="Local 2-player game";
+  return;
+ }
+ const o=opponents[difficulty] || opponents.easy;
+ $("avatar").textContent=o.avatar;
+ $("opponentName").textContent=o.name;
+ $("opponentDetail").textContent=o.detail;
+}
+
+function render(){
+ updateOpponent();
+ $('clock1Value').textContent=formatClock(clocks[0]);$('clock2Value').textContent=gameMode==='bot'?'—':formatClock(clocks[1]);
+ $('clock1').classList.toggle('active',activeClock===0&&!gameOver);$('clock2').classList.toggle('active',activeClock===1&&!gameOver);
+ $('clock1').querySelector('small').textContent=gameMode==='bot'?'You':'Player 1';$('clock2Label').textContent=gameMode==='bot'?'Bot':(gameMode==='blind'?'Player 2':'Player 2');
+ $("botMode").classList.toggle("active",gameMode==="bot");
+ $("localMode").classList.toggle("active",(gameMode==="local"||gameMode==="blind"));
+ $("botSettings").style.display=gameMode==="bot"?"block":"none";
+ $("localHelp").style.display=(gameMode==="local"||gameMode==="blind")?"block":"none";
+ $("firstOptionA").textContent=gameMode==="bot"?"You go first":"Player 1 goes first";
+ $("firstOptionB").textContent=gameMode==="bot"?"Bot goes first":"Player 2 goes first";
+ const firstChoice=gameMode==="bot"?firstTurn:(localFirstPlayer===1?"a":"b");
+ $("firstOptionA").classList.toggle("active",firstChoice==="a");
+ $("firstOptionB").classList.toggle("active",firstChoice==="b");
+
+ $("board").replaceChildren();
+
+ board.forEach((n,i)=>{
+  const b=document.createElement("button");
+  b.className="cell";
+  b.disabled=gameOver||phase!=="humanPlace"||aiThinking||n!==null||(onlineMode&&currentPlayer!==myOnlinePlayer);
+
+  if(n!==null){
+   if(gameMode!=='blind'||placedHistory.slice(-2).includes(i))b.appendChild(makePiece(n));
+   else {const blank=document.createElement('span');blank.textContent='?';blank.style.cssText='font-size:30px;color:#777;font-weight:bold';b.appendChild(blank);}
+  }
+
+  if(winningLine&&winningLine.includes(i))
+   b.classList.add("win");
+
+  if(lastMove===i)b.classList.add("last");
+
+  const file=String.fromCharCode(65+(i%4));
+  const rank=Math.floor(i/4)+1;
+  b.setAttribute("aria-label",
+   file+rank+(n===null?", empty":", "+pieceName(n))
+  );
+  b.title=file+rank;
+
+  b.addEventListener("click",()=>humanPlace(i));
+  $("board").appendChild(b);
+ });
+
+ $("library").replaceChildren();
+
+ for(let n=0;n<16;n++){
+  const b=document.createElement("button");
+  b.className="piecebtn";
+  b.appendChild(makePiece(n));
+
+  b.disabled=gameOver||phase!=="humanChoose"||used[n]||aiThinking||(onlineMode&&currentPlayer!==myOnlinePlayer);
+
+  if(used[n])b.classList.add("used");
+
+  b.setAttribute("aria-label",pieceName(n));
+
+  b.addEventListener("click",()=>humanChoose(n));
+  $("library").appendChild(b);
+ }
+
+ $("remaining").textContent=
+  (16-used.filter(Boolean).length)+" pieces remaining";
+
+ $("counter").textContent=
+  (16-used.filter(Boolean).length)+" / 16";
+
+ if(currentPiece!==null){
+  $("handPiece").replaceChildren(makePiece(currentPiece));
+  $("handLabel").textContent=pieceName(currentPiece);
+ }else{
+  $("handPiece").textContent="?";
+  $("handLabel").textContent="No piece selected";
+ }
+
+ $("turnTag").textContent=
+  gameOver?"GAME OVER":
+  onlineMode?(currentPlayer===myOnlinePlayer?"YOUR TURN":"OPPONENT TURN"):
+  (gameMode==="local"||gameMode==="blind")?"PLAYER "+currentPlayer+" TURN":
+  phase==="humanPlace"?"YOUR TURN":
+  phase==="humanChoose"?"YOUR TURN":
+  "COMPUTER TURN";
+
+ if(gameOver){
+  $("status").textContent=$("message").textContent;
+ }else if(onlineMode){
+  $("status").textContent=currentPlayer===myOnlinePlayer?(phase==="humanChoose"?"Your turn: choose a piece for your opponent.":"Your turn: place the piece on the board."):(phase==="humanChoose"?"Your opponent is choosing a piece...":"Your opponent is placing the piece...");
+ }else if((gameMode==="local"||gameMode==="blind")){
+  $("status").textContent=phase==="humanChoose"
+   ?"Player "+currentPlayer+", choose a piece for Player "+(currentPlayer===1?2:1)+"."
+   :"Player "+currentPlayer+", place "+pieceName(currentPiece)+" anywhere on the board.";
+ }else if(phase==="humanPlace"){
+  $("status").textContent="Place "+pieceName(currentPiece)+" anywhere on the board.";
+ }else if(phase==="humanChoose"){
+  $("status").textContent="Choose a piece from the library for "+(opponents[difficulty] || opponents.easy).name+".";
+ }else{
+  $("status").textContent=(opponents[difficulty] || opponents.easy).name+" is thinking...";
+ }
+
+ $("libraryHelp").textContent=
+  (gameMode==="local"||gameMode==="blind")
+   ?(phase==="humanChoose"?"Player "+currentPlayer+" — choose a piece for Player "+(currentPlayer===1?2:1)+".":"Player "+currentPlayer+" — place the selected piece.")
+   :phase==="humanChoose"
+   ?"Choose a piece to give to "+(opponents[difficulty] || opponents.easy).name+"."
+   :phase==="humanPlace"
+   ?"Your selected piece is ready. Place it on the board."
+   :"Wait for your opponent to finish.";
+}
+
+function finish(who,line){
+ gameOver=true;stopClock();
+ winningLine=line;
+ $("message").textContent=
+  (gameMode==="local"||gameMode==="blind")
+   ?"🏆 PLAYER "+currentPlayer+" WINS! Four pieces share a matching attribute!"
+   :who==="human"
+    ?"🏆 YOU WIN! Four pieces share a matching attribute!"
+    :"👑 "+(opponents[difficulty] || opponents.easy).name+" wins! Better luck next time!";
+ render();
+ if(onlineMode)sendOnlineState();
+}
+
+function humanPlace(square){
+ if(onlineMode&&currentPlayer!==myOnlinePlayer)return;
+ if(gameOver||phase!=="humanPlace"||aiThinking||board[square]!==null)return;
+
+ board[square]=currentPiece;
+ used[currentPiece]=true;
+ lastMove=square;placedHistory.push(square);
+
+ const win=winner();
+ if(win){
+  finish("human",win);
+  return;
+ }
+
+ if(used.every(Boolean)){
+  gameOver=true;stopClock();
+  $("message").textContent="It's a draw! All 16 pieces have been placed.";
+  render();
+  if(onlineMode)sendOnlineState();
+  return;
+ }
+
+ currentPiece=null;
+ phase="humanChoose";
+ $("message").textContent=(gameMode==="local"||gameMode==="blind")
+  ?"Player "+currentPlayer+" placed a piece. Choose one for Player "+(currentPlayer===1?2:1)+"."
+  :"Nice placement! Choose a piece for "+(opponents[difficulty] || opponents.easy).name+".";
+ render();
+ if(onlineMode)sendOnlineState();
+}
+
+function humanChoose(n){
+ if(onlineMode&&currentPlayer!==myOnlinePlayer)return;
+ if(gameOver||phase!=="humanChoose"||used[n]||aiThinking)return;
+
+ currentPiece=n;
+ if((gameMode==="local"||gameMode==="blind")){
+  const giver=currentPlayer;
+  currentPlayer=currentPlayer===1?2:1;
+  phase="humanPlace";
+  switchClock(currentPlayer-1);
+  $("message").textContent="Player "+giver+" gave "+pieceName(n)+" to Player "+currentPlayer+".";
+  render();
+  if(onlineMode)sendOnlineState();
+  return;
+ }
+ phase="aiTurn";
+ stopClock(); // The computer's thinking time does not consume the player's clock.
+ $("message").textContent=
+  "You gave "+pieceName(n)+" to "+(opponents[difficulty] || opponents.easy).name+".";
+ render();
+
+ aiThinking=true;
+ render();
+
+ // Short delay so the computer's turn feels natural.
+ setTimeout(computerTurn,550);
+}
+
+function computerTurn(){
+ if(gameOver||phase!=="aiTurn")return;
+
+ const square=chooseAIMove(currentPiece);
+
+ if(square===null){
+  gameOver=true;stopClock();
+  $("message").textContent="The game has ended.";
+  aiThinking=false;
+  render();
+  return;
+ }
+
+ board[square]=currentPiece;
+ used[currentPiece]=true;
+ lastMove=square;placedHistory.push(square);
+
+ const win=winner();
+ if(win){
+  aiThinking=false;
+  finish("computer",win);
+  return;
+ }
+
+ if(used.every(Boolean)){
+  gameOver=true;stopClock();
+  aiThinking=false;
+  $("message").textContent="It's a draw! All 16 pieces have been placed.";
+  render();
+  return;
+ }
+
+ const next=(difficulty==="hard"||difficulty==="impossible") && aiNextPiece!==null
+  ? aiNextPiece : chooseAIStartingPiece();
+ aiNextPiece=null;
+
+ if(next===null){
+  gameOver=true;
+  aiThinking=false;
+  render();
+  return;
+ }
+
+ currentPiece=next;
+ phase="humanPlace";
+ aiThinking=false;
+ switchClock(0);
+
+ $("message").textContent=
+  (opponents[difficulty] || opponents.easy).name+" placed a piece and selected "+
+  pieceName(next)+" for you. Your turn!";
+
+ render();
+}
+
+function formatClock(seconds){seconds=Math.max(0,Math.ceil(seconds));return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
+function clockLimit(){return timeControl==='5min'?150:timeControl==='1min'?30:10;}
+function stopClock(){if(clockInterval)clearInterval(clockInterval);clockInterval=null;clockRunning=false;}
+function startClock(){stopClock();if(gameOver)return;if(timeControl!=='5min')clocks[activeClock]=clockLimit();clockRunning=true;clockDeadline=Date.now()+clocks[activeClock]*1000;clockInterval=setInterval(tickClock,100);render();}
+function tickClock(){if(!clockRunning||gameOver)return;const left=Math.max(0,(clockDeadline-Date.now())/1000);clocks[activeClock]=left;if(left<=0){stopClock();gameOver=true;$('message').textContent=gameMode==='bot'?'⏰ You ran out of time. You forfeit!':'⏰ Player '+(activeClock+1)+' ran out of time and forfeits!';render();return;}$('clock'+(activeClock+1)+'Value').textContent=formatClock(left);}
+function switchClock(next){if(timeControl==='5min'&&clockRunning)clocks[activeClock]=Math.max(0,(clockDeadline-Date.now())/1000);activeClock=next;startClock();}
+function selectHomeMode(mode){homeMode=mode;onlineMode=false;$('onlinePanel').style.display='none';$('navOnline').classList.remove('active');['Local','Bot','Blind'].forEach(x=>$('nav'+x).classList.toggle('active',x.toLowerCase()===mode));$('homeDescription').textContent=mode==='bot'?'Play against a computer opponent at your chosen difficulty.':mode==='local'?'Play a classic two-player game on the same device.':'Play locally with hidden board pieces.';}
+function openOnlinePanel(){['Local','Bot','Blind'].forEach(x=>$('nav'+x).classList.remove('active'));$('navOnline').classList.add('active');$('onlinePanel').style.display='block';$('homeDescription').textContent='Play against someone online.';if(!socket){socket=io();wireOnlineSocket();}}
+function wireOnlineSocket(){
+ socket.on('connect',()=>setOnlineStatus('Connected. Choose Find a Match or create/join a room.'));
+ socket.on('connect_error',()=>setOnlineStatus('Could not connect to the game server. Make sure server.js is running.'));
+ socket.on('waitingForMatch',()=>setOnlineStatus('Searching for another player... Keep this page open.'));
+ socket.on('roomCreated',d=>{onlineRoom=d.roomCode;myOnlinePlayer=1;setOnlineStatus('Private room created. Share code: '+d.roomCode);});
+ socket.on('joinedRoom',d=>{onlineRoom=d.roomCode;myOnlinePlayer=d.player;setOnlineStatus('Joined room '+d.roomCode+'. You are Player '+d.player+'.');});
+ socket.on('matchFound',d=>{onlineRoom=d.roomCode;myOnlinePlayer=d.player;setOnlineStatus('Opponent found! Starting game...');});
+ socket.on('playerJoined',d=>{if(d.playerCount===2){setOnlineStatus('Both players connected. Game starting!');startOnlineGame();}});
+ socket.on('gameState',state=>{if(!onlineMode||!state)return;applyOnlineState(state);});
+ socket.on('roomError',msg=>setOnlineStatus(msg||'Unable to join that room.'));
+ socket.on('opponentDisconnected',()=>setOnlineStatus('Your opponent disconnected.'));
+}
+function setOnlineStatus(t){const el=$('onlineStatus');if(el)el.textContent=t;}
+function findOnlineMatch(){if(!socket)openOnlinePanel();setOnlineStatus('Searching for another player...');socket.emit('findMatch');}
+function createOnlineRoom(){if(!socket)openOnlinePanel();socket.emit('createRoom');setOnlineStatus('Creating private room...');}
+function joinOnlineRoom(){if(!socket)openOnlinePanel();const code=$('roomCodeInput').value.trim().toUpperCase();if(!code){setOnlineStatus('Enter a room code first.');return;}socket.emit('joinRoom',code);setOnlineStatus('Joining room...');}
+function startOnlineGame(){if(onlineStarted)return;onlineStarted=true;onlineMode=true;gameMode='local';localFirstPlayer=1;currentPlayer=1;clocks=[clockLimit(),clockLimit()];activeClock=0;board=Array(16).fill(null);used=Array(16).fill(false);currentPiece=null;phase='humanChoose';gameOver=false;winningLine=null;lastMove=-1;placedHistory=[];aiThinking=false;aiNextPiece=null;$('homeScreen').style.display='none';$('gameScreen').style.display='block';$('botSettings').style.display='none';$('localHelp').style.display='none';$('message').textContent='Online game started. Player 1 chooses the first piece.';render();startClock();sendOnlineState();}
+function getOnlineState(){return {board,used,currentPiece,phase,gameOver,winningLine,lastMove,currentPlayer,placedHistory,clocks,activeClock,message:$('message').textContent};}
+function sendOnlineState(){if(!onlineMode||applyingRemoteState||!socket||!onlineRoom)return;socket.emit('gameAction',getOnlineState());}
+function applyOnlineState(st){applyingRemoteState=true;board=st.board;used=st.used;currentPiece=st.currentPiece;phase=st.phase;gameOver=st.gameOver;winningLine=st.winningLine;lastMove=st.lastMove;currentPlayer=st.currentPlayer;placedHistory=st.placedHistory||[];clocks=st.clocks||clocks;activeClock=st.activeClock||0;$('message').textContent=st.message||'';render();if(gameOver)stopClock();else startClock();applyingRemoteState=false;}
+function selectTime(t){timeControl=t;[['5min','time5'],['1min','time1'],['30sec','time30']].forEach(([v,id])=>$(id).classList.toggle('active',v===t));$('timeDescription').textContent=t==='5min'?'Each player has 2 minutes 30 seconds for the entire game. Run out of time and you forfeit.':t==='1min'?'Each player gets 30 seconds per turn. The clock resets after each turn; time running out means a forfeit.':'Each player gets 10 seconds per turn. The clock resets after each turn; time running out means a forfeit.';}
+function startSelectedGame(){gameMode=homeMode;$('homeScreen').style.display='none';$('gameScreen').style.display='block';resetGame();}
+function returnHome(){stopClock();onlineMode=false;onlineStarted=false;onlineRoom=null;myOnlinePlayer=0;$('homeScreen').style.display='grid';$('gameScreen').style.display='none';}
+
+function resetGame(){
+ stopClock();clocks=[clockLimit(),clockLimit()];activeClock=gameMode==='bot'?0:localFirstPlayer-1;placedHistory=[];
+ board=Array(16).fill(null);
+ used=Array(16).fill(false);
+ currentPiece=null;
+ currentPlayer=(gameMode==="local"||gameMode==="blind")?localFirstPlayer:1;
+ phase=(gameMode==="local"||gameMode==="blind")?"humanChoose":(firstTurn==="a"?"humanPlace":"humanChoose");
+ gameOver=false;
+ winningLine=null;
+ lastMove=-1;
+ aiThinking=false;
+ aiNextPiece=null;
+
+ if(gameMode==="bot"){
+  if(firstTurn==="a"){
+   // Bot chooses the opening piece, then the human places it.
+   currentPiece=chooseAIStartingPiece();
+   $("message").textContent=
+    (opponents[difficulty] || opponents.easy).name+" selected your first piece. Good luck!";
+  }else{
+   // Human chooses the opening piece for the bot to place.
+   $("message").textContent="Choose the first piece for "+(opponents[difficulty] || opponents.easy).name+".";
+  }
+ }else{
+  $("message").textContent="Player "+currentPlayer+", choose a piece for Player "+(currentPlayer===1?2:1)+" to place.";
+ }
+
+ render();
+ startClock();
+}
+
+function changeDifficulty(){
+ difficulty=$("difficulty").value;
+ updateOpponent();
+ resetGame();
+}
+
+function setMode(mode){
+ gameMode=mode;
+ resetGame();
+}
+
+function setFirstTurn(choice){
+ if(gameMode==="bot"){
+  firstTurn=choice;
+ }else{
+  localFirstPlayer=choice==="a"?1:2;
+ }
+ resetGame();
+}
+
+function toggleRules(){
+ $("rules").open=!$("rules").open;
+}
+
+resetGame();stopClock();$('homeScreen').style.display='grid';$('gameScreen').style.display='none';
+</script>
+</body>
+</html>
